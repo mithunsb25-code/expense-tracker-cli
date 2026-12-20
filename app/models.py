@@ -7,7 +7,6 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     ForeignKey,
-    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -46,8 +45,8 @@ class Expense(Base):
             name="ck_expense_amount_positive"
         ),
         UniqueConstraint(
-            "source_id",
-            name="uq_expenses_source_id"
+            "source_record_key",
+            name="uq_expenses_source_record_key"
         ),
         UniqueConstraint(
             "export_id",
@@ -60,8 +59,8 @@ class Expense(Base):
         autoincrement=True
     )
 
-    source_id: Mapped[int | None] = mapped_column(
-        Integer,
+    source_record_key: Mapped[str | None] = mapped_column(
+        String(100),
         nullable=True
     )
 

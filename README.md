@@ -38,6 +38,7 @@ The project demonstrates relational database management, ORM-based application d
 - Enforce PostgreSQL `NUMERIC(12,2)` for expense amounts.
 - Validate dates, descriptions, and categories.
 - Provide readable error messages.
+- Validate imported records before inserting them into the database.
 
 ### Database Management
 
@@ -48,14 +49,19 @@ The project demonstrates relational database management, ORM-based application d
 - Alembic migrations for version-controlled schema changes.
 - Transaction management and rollback on failed operations.
 - Short-lived database sessions.
+- Database-level protection for imported source record identifiers.
 
 ### JSON Import and Export
 
 - Import expenses from JSON files.
 - Export database expenses to JSON files.
-- Preserve original source IDs and export UUIDs.
-- Skip duplicate records during repeated imports.
+- Preserve original source record keys and export UUIDs.
+- Generate fallback source keys for imported records without source IDs.
+- Skip identical duplicate records during repeated imports.
+- Detect conflicting records with the same source key.
+- Validate the complete import batch before inserting records.
 - Roll back an entire import batch when a record is invalid.
+- Reconcile imported, skipped, and imported-total values.
 
 JSON is used only for data exchange, not as the operational storage system.
 
@@ -86,6 +92,8 @@ expense_tracker_cli/
 |       |-- f904dad47165_enforce_positive_expense_amounts.py
 |       |-- 7af5723124d5_add_source_id_to_expenses.py
 |       |-- df9fc269d4ac_add_export_id_to_expenses.py
+|       |-- a94c3c11b886_rename_source_id_to_source_record_key.py
+|       |-- 2a17f13023f6_protect_source_record_key.py
 |
 |-- tests/
 |   |-- __init__.py
@@ -97,10 +105,11 @@ expense_tracker_cli/
 |-- alembic.ini
 |-- requirements.txt
 |-- .gitignore
+|-- .env.example
 |-- README.md
 ```
 
-**Note:** The `.env` file and `.venv` directory are intentionally excluded from version control because they contain local configuration and environment-specific files. Python cache directories are also excluded.
+**Note:** The `.env` file and `.venv` directory are intentionally excluded from version control because they contain local configuration and environment-specific files. Python cache directories and database backup files are also excluded.
 
 ## Database Design
 
@@ -110,22 +119,48 @@ The application uses two main tables.
 
 Stores expense category information.
 
-- `category_id`: Primary key.
+- `category_id`: Auto-generated primary key.
 - `name`: Unique category name.
 
 ### Expenses
 
 Stores individual expense transactions.
 
-- `expense_id`: Primary key.
-- `source_id`: Original imported record ID, when available.
-- `export_id`: Unique UUID for identifying exported records.
+- `expense_id`: Auto-generated primary key.
+- `source_record_key`: Unique identifier for an imported source record. Nullable for native CLI records.
+- `export_id`: Unique UUID used to identify records during export and re-import.
 - `category_id`: Foreign key referencing Categories.
 - `amount`: Expense amount stored as `NUMERIC(12,2)`.
 - `expense_date`: Date of the expense.
 - `description`: Expense description.
 
 The relationship between Category and Expense is one-to-many: one category can contain multiple expenses.
+
+### Source Record Integrity
+
+- Imported records receive a unique `source_record_key`.
+- Native CLI records can have a `NULL` source record key.
+- Once assigned, a source record key cannot be changed or cleared.
+- A PostgreSQL trigger named `trg_protect_source_record_key` enforces this immutability rule.
+- The database allows an initially NULL source key to be assigned later.
+- Duplicate imports are handled using source record keys and export UUIDs.
+
+### Import Validation and Duplicate Handling
+
+The import process follows a validation-first approach.
+
+1. Read and validate the JSON file.
+2. Verify required fields and data types.
+3. Validate monetary amounts, dates, descriptions, source keys, and export UUIDs.
+4. Normalize category names when matching existing categories.
+5. Identify identical duplicate records and skip them.
+6. Reject conflicting records that reuse an existing source key with different content.
+7. Insert valid records inside a database transaction.
+8. Roll back the batch if an insertion fails.
+
+If an imported record has no source ID, the application generates a fallback source key using a SHA-256 checksum of the input file and the record position. This supports repeat-import detection for the same unchanged file.
+
+If the expense date is missing, null, or empty, the application uses the current date. Supplied valid ISO dates are preserved, while invalid date values are rejected.
 
 ## Installation and Setup
 
@@ -165,13 +200,13 @@ Create a `.env` file in the project root:
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=cli_expenses
-DB_USER=postgres
+DB_USER=your_postgresql_username
 DB_PASSWORD=your_postgresql_password
 ```
 
-Replace the password placeholder with your local PostgreSQL password.
+Replace the username and password placeholders with your local PostgreSQL credentials.
 
-**Security:** Never commit the `.env` file or expose database credentials on GitHub.
+**Security:** Never commit the `.env` file or expose database credentials on GitHub. Use `.env.example` as the configuration template.
 
 ### 6. Apply Database Migrations
 
@@ -208,6 +243,9 @@ The automated tests cover:
 - Category summaries compared with direct SQL aggregation.
 - SQL injection-like input handling.
 - JSON import duplicate handling.
+- Conflicting duplicate source keys.
+- Duplicate export UUID handling.
+- Missing expense date fallback.
 - Import transaction rollback.
 
 ## ORM Performance Demonstration
@@ -222,7 +260,7 @@ This demonstration compares lazy loading and eager loading using SQLAlchemy.
 
 It illustrates the N+1 query problem and how `joinedload()` reduces unnecessary database queries when retrieving expenses with their categories.
 
-**Observed query results for the current dataset:**
+**Observed query results for the tested dataset:**
 
 | Loading method | SQL queries |
 |---|---:|
@@ -264,6 +302,16 @@ The migration history includes:
 3. Positive expense amount constraint.
 4. Source ID addition.
 5. Export UUID addition.
+6. Rename source ID to `source_record_key`.
+7. Protect `source_record_key` against modification after assignment.
+
+The latest verified migration revision is:
+
+```text
+2a17f13023f6
+```
+
+The source-key protection migration creates a PostgreSQL function and trigger to prevent changing or clearing an already assigned source record key.
 
 ## Learning Outcomes
 
@@ -277,6 +325,8 @@ This project demonstrates practical experience with:
 - Database transactions and rollback.
 - Alembic schema migrations.
 - JSON import/export workflows.
+- Duplicate detection and import reconciliation.
+- Database-level data integrity using triggers.
 - Automated testing with pytest.
 - SQL query optimization and relationship loading.
 
@@ -292,4 +342,6 @@ This project demonstrates practical experience with:
 
 The core CLI functionality, PostgreSQL integration, SQLAlchemy ORM operations, Alembic migrations, JSON import/export, automated tests, and ORM performance demonstration have been implemented.
 
-The application has been manually tested, and the migration history has been verified. Final project verification and submission preparation are in progress.
+The latest migration protecting imported source record keys has been applied and verified on the main database. An attempted modification of an existing imported source key was correctly rejected by the PostgreSQL trigger, and the original source keys remained unchanged.
+
+Final project verification and submission preparation are in progress.
