@@ -69,19 +69,15 @@ JSON is used only for data exchange, not as the operational storage system.
 
 ```text
 expense_tracker_cli/
-|
 |-- app/
 |   |-- __init__.py
 |   |-- database.py
 |   |-- models.py
 |   |-- services.py
 |   |-- import_export.py
-|
 |-- exports/
 |   |-- sample_expenses.json
 |   |-- expenses_export.json
-|  
-|
 |-- migrations/
 |   |-- env.py
 |   |-- README
@@ -94,12 +90,10 @@ expense_tracker_cli/
 |       |-- df9fc269d4ac_add_export_id_to_expenses.py
 |       |-- a94c3c11b886_rename_source_id_to_source_record_key.py
 |       |-- 2a17f13023f6_protect_source_record_key.py
-|
 |-- tests/
 |   |-- __init__.py
 |   |-- test_services.py
 |   |-- test_import_export.py
-|
 |-- main.py
 |-- orm_loading_demo.py
 |-- alembic.ini
@@ -186,15 +180,15 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 5. Configure PostgreSQL
+### 5. Configure Environment Variables
 
-Create a PostgreSQL database named:
+Create a local `.env` file from the supplied template:
 
-```text
-cli_expenses
+```powershell
+Copy-Item .env.example .env
 ```
 
-Create a `.env` file in the project root:
+Open `.env` and update the PostgreSQL credentials:
 
 ```env
 DB_HOST=localhost
@@ -206,9 +200,17 @@ DB_PASSWORD=your_postgresql_password
 
 Replace the username and password placeholders with your local PostgreSQL credentials.
 
-**Security:** Never commit the `.env` file or expose database credentials on GitHub. Use `.env.example` as the configuration template.
+**Security:** Never commit the `.env` file or expose database credentials on GitHub. The `.env.example` file contains placeholders and can safely be committed.
 
-### 6. Apply Database Migrations
+### 6. Configure PostgreSQL
+
+Create a PostgreSQL database named:
+
+```text
+cli_expenses
+```
+
+### 7. Apply Database Migrations
 
 ```powershell
 alembic upgrade head
@@ -216,7 +218,7 @@ alembic upgrade head
 
 This applies all pending migrations and creates or updates the database schema.
 
-### 7. Run the Application
+### 8. Run the Application
 
 ```powershell
 python main.py
@@ -313,6 +315,29 @@ The latest verified migration revision is:
 
 The source-key protection migration creates a PostgreSQL function and trigger to prevent changing or clearing an already assigned source record key.
 
+### Migration Verification
+
+The migration workflow was verified using a separate PostgreSQL test database named `cli_expenses_migration_test`.
+
+The test database was checked for:
+
+- Successful application of all migrations through revision `2a17f13023f6`.
+- Creation of the `categories` and `expenses` tables.
+- Creation of primary-key, foreign-key, unique, and check constraints.
+- Installation of the `trg_protect_source_record_key` PostgreSQL trigger.
+- Presence of expense records after migration.
+
+The test database verification returned:
+
+| Verification | Result |
+|---|---:|
+| Total expense records | 15 |
+| Imported records | 3 |
+| Native CLI records | 12 |
+| Total expense amount | 3,823.25 |
+| Current Alembic revision | `2a17f13023f6` |
+
+The main database and migration test database currently have matching expense counts and totals.
 ## Learning Outcomes
 
 This project demonstrates practical experience with:
