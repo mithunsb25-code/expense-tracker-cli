@@ -80,7 +80,7 @@ expense_tracker_cli/
 |-- exports/
 |   |-- sample_expenses.json
 |   |-- expenses_export.json
-|   |-- invalid_batch.json
+|  
 |
 |-- migrations/
 |   |-- env.py
