@@ -1,4 +1,3 @@
-
 # Expense Tracker CLI
 
 ## Project Overview
@@ -233,7 +232,7 @@ Run the complete test suite:
 pytest -v
 ```
 
-**Latest verified result: 21 tests passed in 0.84 seconds.**
+**Latest verified result: 21 tests passed in 1.00 second.**
 
 The automated tests cover:
 
@@ -378,39 +377,63 @@ The source-key protection migration creates a PostgreSQL function and trigger to
 
 The migration workflow was verified using a separate PostgreSQL test database named `cli_expenses_migration_test`.
 
-The test database was checked for:
+The database was checked for:
 
 - Successful application of all migrations through revision `2a17f13023f6`.
 - Creation of the `categories` and `expenses` tables.
 - Creation of primary-key, foreign-key, unique, and check constraints.
 - Installation of the `trg_protect_source_record_key` PostgreSQL trigger.
-- Presence of expense records after migration.
 
-The migration test database verification returned:
+The current verification results are:
 
 | Verification | Result |
 |---|---:|
-| Total expense records | 15 |
-| Imported records | 3 |
-| Native CLI records | 12 |
-| Total expense amount | 3,823.25 |
+| Total expense records | 0 |
+| Imported records | 0 |
+| Native CLI records | 0 |
+| Total expense amount | 0.00 |
 | Current Alembic revision | `2a17f13023f6` |
+
+#### Fresh Database Migration Test
+
+A separate fresh-database migration test was performed using a newly created PostgreSQL database named `cli_expenses_fresh_migration_check`.
+
+The database was confirmed to be newly created and empty before running the migrations.
+
+All seven Alembic migrations were successfully applied from the base revision using:
+
+```powershell
+$env:DB_NAME = "cli_expenses_fresh_migration_check"
+alembic upgrade head
+Remove-Item Env:DB_NAME
+```
+
+Verification results:
+
+| Verification | Result |
+|---|---:|
+| Database created from scratch | Yes |
+| Migrations successfully applied | 7 |
+| Current Alembic revision | `2a17f13023f6` |
+| Tables created | 3 |
+| Expense records after migration | 0 |
+
+The resulting tables were `alembic_version`, `categories`, and `expenses`.
+
+This confirms that the complete migration chain can build the database schema from an empty PostgreSQL database without relying on an existing schema or expense records.
 
 ### Main Database Verification
 
 The main PostgreSQL database, `cli_expenses`, was separately verified.
 
-The latest inspected main database results were:
+The latest direct database inspection confirmed:
 
 | Verification | Result |
 |---|---:|
-| Total expense records | 18 |
-| Imported records | 3 |
-| Native CLI records | 15 |
-| Total expense amount | 4,573.75 |
+| Total expense records | 30 |
 | Current Alembic revision | `2a17f13023f6` |
 
-The main database and migration test database are separate verification environments. Their record counts and totals differ because the main database contains additional native CLI records.
+The main database, the existing migration test database, and the fresh migration verification database are separate PostgreSQL environments.
 
 The source-key protection trigger was tested against the main database. An attempted modification of an existing imported source key was rejected by PostgreSQL, and the original source keys remained unchanged.
 
@@ -449,5 +472,7 @@ The core CLI functionality, PostgreSQL integration, SQLAlchemy ORM operations, A
 The latest migration protecting imported source record keys has been applied and verified on the main database. An attempted modification of an existing imported source key was correctly rejected by the PostgreSQL trigger, and the original source keys remained unchanged.
 
 The complete automated test suite currently passes all 21 tests.
+
+Fresh-database migration verification has also been completed successfully, with all seven migrations applied from the base revision.
 
 Final project verification and submission preparation are in progress.
