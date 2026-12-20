@@ -1,0 +1,26 @@
+[
+    {
+        "source_id": 101,
+        "export_id": "3b04479b-9373-4153-b91e-c2579d391afc",
+        "category": "Food",
+        "amount": "250.50",
+        "expense_date": "2026-12-15",
+        "description": "Lunch at restaurant"
+    },
+    {
+        "source_id": 102,
+        "export_id": "cc912ca0-b1a1-41f2-83fb-e3607d29836c",
+        "category": "Transport",
+        "amount": "120.00",
+        "expense_date": "2026-12-16",
+        "description": "Taxi fare"
+    },
+    {
+        "source_id": 103,
+        "export_id": "33797082-3f30-4703-998b-c348e1e7d5e8",
+        "category": "Food",
+        "amount": "450.75",
+        "expense_date": "2026-12-17",
+        "description": "Grocery shopping"
+    }
+]

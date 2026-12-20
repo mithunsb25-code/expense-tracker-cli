@@ -1,0 +1,23 @@
+[
+    {
+        "source_id": 101,
+        "category": "Food",
+        "amount": "250.50",
+        "expense_date": "2026-12-15",
+        "description": "Lunch at restaurant"
+    },
+    {
+        "source_id": 102,
+        "category": "Transport",
+        "amount": "120.00",
+        "expense_date": "2026-12-16",
+        "description": "Taxi fare"
+    },
+    {
+        "source_id": 103,
+        "category": "Food",
+        "amount": "450.75",
+        "expense_date": "2026-12-17",
+        "description": "Grocery shopping"
+    }
+]
