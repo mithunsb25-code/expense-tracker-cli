@@ -25,6 +25,7 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
     - Uses today's date when expense_date is missing or empty.
     - Skips identical duplicates.
     - Rejects conflicting duplicates.
+    - Rejects changes to an existing source key's export UUID.
     - Uses Decimal for monetary values.
     - Creates missing categories.
     - Rolls back the entire batch if an error occurs.
@@ -66,6 +67,7 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
             source_key_value = record.get("source_id")
 
         if source_key_value is not None:
+
             if isinstance(source_key_value, bool):
                 raise ValueError(
                     f"Record {index}: source identifier is invalid."
@@ -75,8 +77,10 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
 
             if not source_key or len(source_key) > 100:
                 raise ValueError(
-                    f"Record {index}: source_record_key must contain 1 to 100 characters."
+                    f"Record {index}: source_record_key "
+                    "must contain 1 to 100 characters."
                 )
+
         else:
             # Deterministic fallback for records without source identifiers.
             source_key = f"file:{checksum}:{index}"
@@ -125,7 +129,8 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
 
         if amount.as_tuple().exponent < -2:
             raise ValueError(
-                f"Record {index}: amount cannot have more than two decimal places."
+                f"Record {index}: amount cannot have more than "
+                "two decimal places."
             )
 
         if amount > Decimal("9999999999.99"):
@@ -152,7 +157,8 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
                 expense_date = date.fromisoformat(date_value)
             except ValueError:
                 raise ValueError(
-                    f"Record {index}: expense_date must use YYYY-MM-DD format."
+                    f"Record {index}: expense_date must use "
+                    "YYYY-MM-DD format."
                 )
 
         # Validate description.
@@ -214,6 +220,7 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
             existing_by_export_id = {
                 expense.export_id: expense
                 for expense in existing_expenses
+                if expense.export_id is not None
             }
 
             seen_keys = {}
@@ -246,6 +253,21 @@ def import_expenses_from_json(file_path: str | Path) -> dict:
                 ]
 
                 if duplicate_records:
+
+                    # If an incoming UUID is supplied, an existing
+                    # source key must retain its original UUID.
+                    # If no UUID is supplied, preserve the database UUID.
+                    if (
+                        existing_key_record is not None
+                        and export_id is not None
+                        and existing_key_record.export_id != export_id
+                    ):
+                        raise ValueError(
+                            f"Import conflict: source key '{source_key}' "
+                            "already exists with a different export UUID."
+                        )
+
+                    # Matching identifiers must have identical content.
                     if not all(
                         same_content(item, record)
                         for item in duplicate_records
