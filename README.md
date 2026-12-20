@@ -271,6 +271,70 @@ It illustrates the N+1 query problem and how `joinedload()` reduces unnecessary 
 
 Lazy loading executes one query to retrieve expenses and additional queries to retrieve their categories. Eager loading retrieves expenses and their related categories in one query.
 
+### Identity Map
+
+The demonstration retrieves the same expense twice within one SQLAlchemy session.
+
+Both references point to the same Python object:
+
+```python
+first_expense is second_expense
+```
+
+Observed result:
+
+```text
+Same Python object: True
+```
+
+This demonstrates SQLAlchemy's Identity Map, which maintains one object instance for a particular database identity within a session.
+
+### Unit of Work
+
+SQLAlchemy's Unit of Work tracks changes made to ORM objects within a session.
+
+The demonstration creates a temporary expense, adds it to the session, and calls `flush()`.
+
+SQLAlchemy detects the pending change and sends the corresponding INSERT statement to PostgreSQL.
+
+### ORM Object States
+
+The demonstration verifies four SQLAlchemy ORM object states:
+
+| Object state | Demonstration |
+|---|---|
+| Transient | A newly created expense object outside a session |
+| Pending | An expense object added to the session |
+| Persistent | The expense after `flush()` |
+| Detached | An existing expense object removed from the session using `expunge()` |
+
+Observed results:
+
+```text
+Transient: True
+Pending: True
+Persistent: True
+Detached: True
+```
+
+### Flush, Commit, and Rollback
+
+The demonstration uses `flush()` to send the temporary expense INSERT statement to PostgreSQL without committing the transaction.
+
+A generated expense ID was returned, confirming that the INSERT had been sent to the database.
+
+The transaction was subsequently rolled back.
+
+A separate database query confirmed that no temporary demonstration record remained.
+
+This demonstrates the distinction between:
+
+- `flush()`: Sends pending SQL changes to the database within the current transaction.
+- `commit()`: Commits the current transaction permanently.
+- `rollback()`: Cancels uncommitted transaction changes.
+
+**Important:** The ORM demonstration uses rollback rather than committing its temporary expense, so it does not permanently add a demonstration record.
+
 ## Database Migration Commands
 
 Generate a migration after changing ORM models:
@@ -327,7 +391,7 @@ The test database was checked for:
 - Installation of the `trg_protect_source_record_key` PostgreSQL trigger.
 - Presence of expense records after migration.
 
-The test database verification returned:
+The previously recorded migration test database verification returned:
 
 | Verification | Result |
 |---|---:|
@@ -337,7 +401,26 @@ The test database verification returned:
 | Total expense amount | 3,823.25 |
 | Current Alembic revision | `2a17f13023f6` |
 
-The main database and migration test database currently have matching expense counts and totals.
+### Main Database Verification
+
+The latest main database inspection returned:
+
+| Verification | Result |
+|---|---:|
+| Total expense records | 18 |
+| Imported records | 3 |
+| Native CLI records | 15 |
+| Total expense amount | 4,573.75 |
+| Current Alembic revision | `2a17f13023f6` |
+
+The migration test database figures above are a previously verified test snapshot. The main database figures reflect a later inspection. These are separate verification results and are not presented as matching database totals.
+
+The main database also verified that:
+
+- Imported source record keys remained unchanged after an attempted modification.
+- The PostgreSQL trigger rejected modification of an assigned source key.
+- The temporary ORM demonstration record was rolled back and was not permanently stored.
+
 ## Learning Outcomes
 
 This project demonstrates practical experience with:
@@ -354,6 +437,9 @@ This project demonstrates practical experience with:
 - Database-level data integrity using triggers.
 - Automated testing with pytest.
 - SQL query optimization and relationship loading.
+- SQLAlchemy Identity Map and Unit of Work.
+- ORM object lifecycle and session management.
+- Flush, commit, and rollback behaviour.
 
 ## Future Improvements
 
@@ -365,8 +451,10 @@ This project demonstrates practical experience with:
 
 ## Project Status
 
-The core CLI functionality, PostgreSQL integration, SQLAlchemy ORM operations, Alembic migrations, JSON import/export, automated tests, and ORM performance demonstration have been implemented.
+The core CLI functionality, PostgreSQL integration, SQLAlchemy ORM operations, Alembic migrations, JSON import/export, automated tests, and ORM performance and concepts demonstrations have been implemented.
 
 The latest migration protecting imported source record keys has been applied and verified on the main database. An attempted modification of an existing imported source key was correctly rejected by the PostgreSQL trigger, and the original source keys remained unchanged.
+
+The ORM demonstration verified Identity Map behaviour, Unit of Work, object states, lazy and eager loading, and transaction rollback.
 
 Final project verification and submission preparation are in progress.
